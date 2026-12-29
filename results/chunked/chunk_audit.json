@@ -1,0 +1,21 @@
+{
+  "unique_answers": 2193,
+  "total_chunks": 4146,
+  "content_tokens": 254,
+  "special_tokens": 2,
+  "max_chunks": 11,
+  "all_tokens_covered": true,
+  "single_chunk_max_abs_diff": 1.210719347000122e-07,
+  "answer_rows": {
+    "train": {
+      "n": 3448,
+      "over_254_tokens": 1774,
+      "total_chunks": 7145
+    },
+    "test": {
+      "n": 308,
+      "over_254_tokens": 193,
+      "total_chunks": 667
+    }
+  }
+}

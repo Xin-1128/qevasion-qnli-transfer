@@ -1,0 +1,139 @@
+{
+  "qe_train": {
+    "rows": 3448,
+    "field_types": {
+      "title": "Value('string')",
+      "date": "Value('string')",
+      "president": "Value('string')",
+      "url": "Value('string')",
+      "question_order": "Value('int64')",
+      "interview_question": "Value('string')",
+      "interview_answer": "Value('string')",
+      "gpt3.5_summary": "Value('string')",
+      "gpt3.5_prediction": "Value('string')",
+      "question": "Value('string')",
+      "annotator_id": "Value('string')",
+      "annotator1": "Value('string')",
+      "annotator2": "Value('string')",
+      "annotator3": "Value('string')",
+      "inaudible": "Value('bool')",
+      "multiple_questions": "Value('bool')",
+      "affirmative_questions": "Value('bool')",
+      "index": "Value('int64')",
+      "clarity_label": "Value('string')",
+      "evasion_label": "Value('string')"
+    },
+    "missing": {
+      "question": 0,
+      "interview_answer": 0,
+      "clarity_label": 0,
+      "evasion_label": 0,
+      "president": 0,
+      "title": 0,
+      "date": 0
+    },
+    "empty_question": 0,
+    "empty_answer": 0,
+    "duplicate_pairs": 58,
+    "question_words_mean": 14.853828306264502,
+    "answer_words_mean": 312.9805684454756,
+    "answer_words_p95": 936.0,
+    "labels": {
+      "Clear Reply": 1052,
+      "Ambivalent": 2040,
+      "Clear Non-Reply": 356
+    },
+    "evasion_labels": {
+      "Explicit": 1052,
+      "General": 386,
+      "Partial/half-answer": 79,
+      "Dodging": 706,
+      "Implicit": 488,
+      "Deflection": 381,
+      "Declining to answer": 145,
+      "Claims ignorance": 119,
+      "Clarification": 92
+    },
+    "presidents": {
+      "Joseph R. Biden": 399,
+      "Donald J. Trump": 1325,
+      "Barack Obama": 1010,
+      "George W. Bush": 714
+    },
+    "unique_titles": 175
+  },
+  "qe_test": {
+    "rows": 308,
+    "field_types": {
+      "title": "Value('string')",
+      "date": "Value('string')",
+      "president": "Value('string')",
+      "url": "Value('string')",
+      "question_order": "Value('int64')",
+      "interview_question": "Value('string')",
+      "interview_answer": "Value('string')",
+      "gpt3.5_summary": "Value('string')",
+      "gpt3.5_prediction": "Value('string')",
+      "question": "Value('string')",
+      "annotator_id": "Value('string')",
+      "annotator1": "Value('string')",
+      "annotator2": "Value('string')",
+      "annotator3": "Value('string')",
+      "inaudible": "Value('bool')",
+      "multiple_questions": "Value('bool')",
+      "affirmative_questions": "Value('bool')",
+      "index": "Value('int64')",
+      "clarity_label": "Value('string')",
+      "evasion_label": "Value('string')"
+    },
+    "missing": {
+      "question": 0,
+      "interview_answer": 0,
+      "clarity_label": 0,
+      "evasion_label": 0,
+      "president": 308,
+      "title": 308,
+      "date": 308
+    },
+    "empty_question": 0,
+    "empty_answer": 0,
+    "duplicate_pairs": 0,
+    "question_words_mean": 15.691558441558442,
+    "answer_words_mean": 345.47727272727275,
+    "answer_words_p95": 866.0,
+    "labels": {
+      "Ambivalent": 206,
+      "Clear Reply": 79,
+      "Clear Non-Reply": 23
+    },
+    "evasion_labels": {
+      "": 308
+    },
+    "presidents": {
+      "": 308
+    },
+    "unique_titles": 1
+  },
+  "qe_title_overlap_train_test": null,
+  "qe_exact_pair_overlap_train_test": 0,
+  "qnli_train_sample": {
+    "rows": 5000,
+    "missing": 0,
+    "question_words_mean": 9.9866,
+    "answer_words_mean": 27.1266,
+    "labels": {
+      "entailment": 2500,
+      "not_entailment": 2500
+    }
+  },
+  "qnli_validation": {
+    "rows": 5463,
+    "missing": 0,
+    "question_words_mean": 10.227896760021967,
+    "answer_words_mean": 28.283726889987186,
+    "labels": {
+      "entailment": 2702,
+      "not_entailment": 2761
+    }
+  }
+}

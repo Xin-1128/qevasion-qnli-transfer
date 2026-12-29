@@ -1,0 +1,401 @@
+{
+  "seed": 20261119,
+  "resamples": 2000,
+  "caveat": "Intervals quantify evaluation-sample uncertainty conditional on fitted models.",
+  "source": {
+    "comparison": "tfidf_prediction minus minilm_prediction",
+    "delta_macro_f1": 0.024763409594525942,
+    "paired_bootstrap_95_percentile_ci": [
+      -0.055586457079160954,
+      0.10035086009383051
+    ],
+    "both_correct": 96,
+    "a_only_correct": 65,
+    "b_only_correct": 66,
+    "both_wrong": 81,
+    "a_predictions": {
+      "Clear Reply": 105,
+      "Ambivalent": 176,
+      "Clear Non-Reply": 27
+    },
+    "b_predictions": {
+      "Ambivalent": 152,
+      "Clear Reply": 114,
+      "Clear Non-Reply": 42
+    }
+  },
+  "target_tfidf": {
+    "comparison": "tfidf_adapted_prediction minus tfidf_direct_prediction",
+    "delta_macro_f1": 0.09778864754663474,
+    "paired_bootstrap_95_percentile_ci": [
+      0.07947211693129436,
+      0.11565690832319837
+    ],
+    "both_correct": 1663,
+    "a_only_correct": 1446,
+    "b_only_correct": 1083,
+    "both_wrong": 1271,
+    "a_predictions": {
+      "not_entailment": 3113,
+      "entailment": 2350
+    },
+    "b_predictions": {
+      "not_entailment": 4080,
+      "entailment": 1383
+    }
+  },
+  "target_minilm": {
+    "comparison": "minilm_adapted_prediction minus minilm_direct_prediction",
+    "delta_macro_f1": 0.12009053287092841,
+    "paired_bootstrap_95_percentile_ci": [
+      0.10469546841303137,
+      0.1359220736815251
+    ],
+    "both_correct": 2622,
+    "a_only_correct": 1309,
+    "b_only_correct": 657,
+    "both_wrong": 875,
+    "a_predictions": {
+      "entailment": 2812,
+      "not_entailment": 2651
+    },
+    "b_predictions": {
+      "entailment": 2522,
+      "not_entailment": 2941
+    }
+  },
+  "url_audit": {
+    "revision": "3afc18f0b582b3cfdb927822cff57ddc6e871f9c",
+    "train_rows": 3448,
+    "test_rows": 308,
+    "test_missing_url": 0,
+    "overlap_rows": 118,
+    "overlap_ratio": 0.38311688311688313,
+    "overlap_unique_urls": 39,
+    "models": {
+      "tfidf": {
+        "overlap": {
+          "n": 118,
+          "accuracy": 0.5338983050847458,
+          "macro_f1": 0.43106041762901376,
+          "confusion_matrix": [
+            [
+              5,
+              20,
+              3
+            ],
+            [
+              25,
+              54,
+              2
+            ],
+            [
+              1,
+              4,
+              4
+            ]
+          ]
+        },
+        "nonoverlap": {
+          "n": 190,
+          "accuracy": 0.5157894736842106,
+          "macro_f1": 0.4671008968609866,
+          "confusion_matrix": [
+            [
+              21,
+              27,
+              3
+            ],
+            [
+              47,
+              70,
+              8
+            ],
+            [
+              6,
+              1,
+              7
+            ]
+          ]
+        }
+      },
+      "minilm": {
+        "overlap": {
+          "n": 118,
+          "accuracy": 0.5169491525423728,
+          "macro_f1": 0.431131245849774,
+          "confusion_matrix": [
+            [
+              12,
+              10,
+              6
+            ],
+            [
+              29,
+              45,
+              7
+            ],
+            [
+              4,
+              1,
+              4
+            ]
+          ]
+        },
+        "nonoverlap": {
+          "n": 190,
+          "accuracy": 0.531578947368421,
+          "macro_f1": 0.43207642031171445,
+          "confusion_matrix": [
+            [
+              28,
+              22,
+              1
+            ],
+            [
+              36,
+              69,
+              20
+            ],
+            [
+              5,
+              5,
+              4
+            ]
+          ]
+        }
+      }
+    }
+  },
+  "length_quartile_cutoffs": [
+    136.75,
+    309.0,
+    495.0
+  ],
+  "length_buckets": [
+    {
+      "bucket": 1,
+      "range_min": 1,
+      "range_max": 136,
+      "support": {
+        "Clear Reply": 22,
+        "Ambivalent": 41,
+        "Clear Non-Reply": 14
+      },
+      "models": {
+        "tfidf": {
+          "n": 77,
+          "accuracy": 0.45454545454545453,
+          "macro_f1": 0.45553174036146177,
+          "confusion_matrix": [
+            [
+              11,
+              6,
+              5
+            ],
+            [
+              16,
+              15,
+              10
+            ],
+            [
+              2,
+              3,
+              9
+            ]
+          ]
+        },
+        "minilm": {
+          "n": 77,
+          "accuracy": 0.42857142857142855,
+          "macro_f1": 0.40009104802783463,
+          "confusion_matrix": [
+            [
+              12,
+              5,
+              5
+            ],
+            [
+              11,
+              17,
+              13
+            ],
+            [
+              6,
+              4,
+              4
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "bucket": 2,
+      "range_min": 137,
+      "range_max": 306,
+      "support": {
+        "Clear Reply": 21,
+        "Ambivalent": 49,
+        "Clear Non-Reply": 7
+      },
+      "models": {
+        "tfidf": {
+          "n": 77,
+          "accuracy": 0.45454545454545453,
+          "macro_f1": 0.40660722924873866,
+          "confusion_matrix": [
+            [
+              6,
+              14,
+              1
+            ],
+            [
+              22,
+              27,
+              0
+            ],
+            [
+              4,
+              1,
+              2
+            ]
+          ]
+        },
+        "minilm": {
+          "n": 77,
+          "accuracy": 0.5324675324675324,
+          "macro_f1": 0.5013978826189742,
+          "confusion_matrix": [
+            [
+              8,
+              12,
+              1
+            ],
+            [
+              17,
+              29,
+              3
+            ],
+            [
+              1,
+              2,
+              4
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "bucket": 3,
+      "range_min": 312,
+      "range_max": 495,
+      "support": {
+        "Clear Reply": 20,
+        "Ambivalent": 57,
+        "Clear Non-Reply": 1
+      },
+      "models": {
+        "tfidf": {
+          "n": 78,
+          "accuracy": 0.5641025641025641,
+          "macro_f1": 0.30999180999181003,
+          "confusion_matrix": [
+            [
+              5,
+              15,
+              0
+            ],
+            [
+              18,
+              39,
+              0
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        },
+        "minilm": {
+          "n": 78,
+          "accuracy": 0.5384615384615384,
+          "macro_f1": 0.34882154882154887,
+          "confusion_matrix": [
+            [
+              10,
+              10,
+              0
+            ],
+            [
+              19,
+              32,
+              6
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "bucket": 4,
+      "range_min": 516,
+      "range_max": 1398,
+      "support": {
+        "Clear Reply": 16,
+        "Ambivalent": 59,
+        "Clear Non-Reply": 1
+      },
+      "models": {
+        "tfidf": {
+          "n": 76,
+          "accuracy": 0.618421052631579,
+          "macro_f1": 0.32334943639291464,
+          "confusion_matrix": [
+            [
+              4,
+              12,
+              0
+            ],
+            [
+              16,
+              43,
+              0
+            ],
+            [
+              0,
+              1,
+              0
+            ]
+          ]
+        },
+        "minilm": {
+          "n": 76,
+          "accuracy": 0.6052631578947368,
+          "macro_f1": 0.38814814814814813,
+          "confusion_matrix": [
+            [
+              10,
+              5,
+              1
+            ],
+            [
+              18,
+              36,
+              5
+            ],
+            [
+              1,
+              0,
+              0
+            ]
+          ]
+        }
+      }
+    }
+  ]
+}

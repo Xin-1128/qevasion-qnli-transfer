@@ -1,0 +1,26 @@
+{
+  "dataset": "nyu-mll/glue",
+  "config": "qnli",
+  "revision": "bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c",
+  "pool_size": 5000,
+  "pool_seed": 42,
+  "subset_seeds": [
+    42,
+    43,
+    44
+  ],
+  "validation_size": 5463,
+  "validation_label_counts": {
+    "entailment": 2702,
+    "not_entailment": 2761
+  },
+  "pool_label_counts": {
+    "entailment": 2500,
+    "not_entailment": 2500
+  },
+  "python": "3.12.16",
+  "datasets": "5.2.0",
+  "sklearn": "1.10.0",
+  "pandas": "3.1.2",
+  "numpy": "2.5.5"
+}

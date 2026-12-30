@@ -1,67 +1,33 @@
 {
-  "by_president": {},
-  "by_answer_length_quartile": {
-    "(0.999, 136.75]": {
-      "n": 77,
-      "accuracy": 0.42857142857142855
-    },
-    "(136.75, 309.0]": {
-      "n": 77,
-      "accuracy": 0.5324675324675324
-    },
-    "(309.0, 495.0]": {
-      "n": 78,
-      "accuracy": 0.5384615384615384
-    },
-    "(495.0, 1398.0]": {
-      "n": 76,
-      "accuracy": 0.6052631578947368
-    }
-  },
   "examples": [
     {
       "source_index": 1,
-      "question": "Will you invite them to the White House to negotiate on the jobs bill?",
-      "answer": "I think that anytime and anyplace that they are serious about working on putting people back to work, we'll be prepared to work with them. But we're not going to create a lot of theater that then results in them engaging in the usual political talking points, but don't result in action.People want action. And I'm prepared to work with them. But again, the last time I was here at a press conference I said--I asked you guys to show us the Republican jobs plan that independent economists would indicate would actually put people back to work. I haven't yet seen it. And so eventually, I'm hoping that they actually put forward some proposals that indicate that they feel that sense of urgency about people--needing to put people back to work right now.All right, Jessica, you can't have four follow-ups. One is good. All right.",
       "gold": "Ambivalent",
       "prediction": "Clear Reply",
-      "president": "",
       "answer_words": 157
     },
     {
       "source_index": 11,
-      "question": "Shape of the multinational force",
-      "answer": "In terms of the troops, that's what the meeting Monday is going to be about. And this is one of these issues that requires international consensus. People will put forth ideas, and we'll participate, in terms of trying to help develop a consensus about what the force ought to look like.In a general sense, though, the force needs to serve as a complement to a Lebanese force. See, that's the whole purpose of the force, is to strengthen the Lebanese Government by helping the Lebanese force move into the area. The whole cornerstone of the policy for Lebanon is for Lebanon to be free and able to govern herself and defend herself with a viable force.And so one of the things you'll see in discussions there is, how do we help the Lebanese Army succeed? What does it— what's required? What's the manpower need to be in order to help this force move into the south so the government can take control of the country. What it looks like— if I hold a press conference on Tuesday, I'll be able to answer that better. But since I probably won't be, read your newspaper.",
       "gold": "Clear Reply",
       "prediction": "Ambivalent",
-      "president": "",
       "answer_words": 203
     },
     {
       "source_index": 56,
-      "question": " Why wouldn't you be frustrated, sir, about what's happening?",
-      "answer": "I'm not—I do remember the meeting; I don't remember being surprised. I'm not sure what they meant by that.",
       "gold": "Clear Non-Reply",
       "prediction": "Ambivalent",
-      "president": "",
       "answer_words": 23
     },
     {
       "source_index": 7,
-      "question": " Is the demand for Israeli troops to pull out immediately negotiable?",
-      "answer": "Whatever happens in the U.N., we must not create a vacuum into which Hizballah and its sponsors are able to move more weapons. Sometimes the world likes to take the easy route in order to solve a problem. Our view is, it's time to address root causes of problems. And to create a vacuum, Suzanne, is unacceptable. It would mean that we haven't addressed the root cause.The idea is to have the Lebanese Government move into the south so that the Government of Lebanon can protect its own territory and that there be an international force to provide the help necessary for the Lebanese Government to secure its country. Remember, in Germany, the first thing I said was—or one of the first things I said—I think I said this—help me out here, if I didn't—— I think you did. The President. ——was we want the Siniora Government to survive and to be strengthened. The linchpin of the policy is to support democracies. And so the strategy at the U.N., the diplomatic strategy is to support that notion because a democracy in Lebanon will not only help that nation address its long-term issues—such as rebuilding and providing a hopeful life—but a democracy on Israel's northern border will stabilize—help stabilize the region. We are committed to a democracy in the Palestinian Territory. President Abbas, in his conversations with Condi, talked about moving forward with democracy. There are people who can't stand the thought of a society based upon universal liberty from emerging. And that in itself ought to be a warning signal to those of us who care deeply for peace, that people would be willing to kill innocent citizens in order to stop the advance of liberty.Now, I've talked a lot about the universal appeal of liberty, and I readily concede some people aren't willing to—some say, well, you know, liberty may not be universal in this sense—America imposes its will. We don't impose liberty; liberty is universal.It's one of the interesting debates of the 21st century, I think, that some would be willing to say it's okay for people not to live in a free society. It's not okay for us. If you love peace, in order to achieve peace, you must help people realize that which is universal, and that is freedom.She asked you a question. Our point of contact for the Lebanese Government is obviously Prime Minister Siniora. As you know, I've also spoken to Speaker Berri on a couple of occasions.I understand how emotional this is for the Lebanese. They've been through a very difficult war. It's emotional for Israel as well. They're in the midst of a difficult war.Let me just say that in terms of what the end state will look like here, I don't think there is any disagreement that the right solution is the one that the President referred to. It's the Lebanese and the Lebanese Armed Forces able to secure their territory. And the international help is so that Lebanon can secure its territory. And I don't believe anybody anticipates that there should be foreign forces on Lebanese soil as a result of what has happened here.And so I think there is room on this issue to work on this issue, because everybody has the same vision—that it's the Lebanese Army, with support from an international force, that can actually prevent that vacuum from obtaining again in the south, so that we're not right back here 3 or 4 or 5 months from now, in the same situation.",
       "gold": "Ambivalent",
       "prediction": "Clear Non-Reply",
-      "president": "",
       "answer_words": 625
     },
     {
       "source_index": 60,
-      "question": " Request for permission to ask another question on veterans.",
-      "answer": "Go ahead—he hasn't asked his question yet. I rudely interrupted him.The Presidency/Cooperation With Congress/",
       "gold": "Clear Reply",
       "prediction": "Clear Non-Reply",
-      "president": "",
       "answer_words": 18
     }
   ],

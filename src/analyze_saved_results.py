@@ -29,6 +29,7 @@ def macro(y, p, k):
 
 
 def compare(rows, a, b, labels):
+    """按同一批样本配对比较，差值方向固定为 a 减 b。"""
     y = np.array([labels.index(r["gold"]) for r in rows])
     pa = np.array([labels.index(r[a]) for r in rows])
     pb = np.array([labels.index(r[b]) for r in rows])

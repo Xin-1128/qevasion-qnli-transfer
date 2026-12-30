@@ -7,7 +7,6 @@ import os
 import random
 import re
 import sys
-import time
 from collections import Counter
 
 os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
@@ -21,7 +20,7 @@ from data_io import CONFIG, OUTPUT, read_dataset
 from sentence_transformers import SentenceTransformer
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (accuracy_score, confusion_matrix, f1_score,
+from sklearn.metrics import (accuracy_score, confusion_matrix,
                              precision_recall_fscore_support)
 from sklearn.model_selection import GroupShuffleSplit, train_test_split
 from sklearn.pipeline import Pipeline
@@ -52,16 +51,18 @@ def adapt_qe(ds) -> pd.DataFrame:
         "text_a": df["question"].fillna("").astype(str),
         "text_b": df["interview_answer"].fillna("").astype(str),
         "label": df["clarity_label"].astype(str),
-        "group": df["title"].fillna("").astype(str),
+        "group": df[CONFIG["source_dev_group"]].fillna("").astype(str),
         "president": df["president"].fillna("").astype(str),
         "evasion_label": df["evasion_label"].fillna("").astype(str),
-        "date": df["date"].fillna("").astype(str),
         "source_index": df["index"],
     })
 
 
 def adapt_qnli(ds) -> pd.DataFrame:
+    """保留问题，将第二段换成证据句。0 表示含答案，1 表示不含答案。"""
     df = ds.to_pandas()
+    if not df["label"].isin([0, 1]).all():
+        raise ValueError("QNLI 只使用有标注的训练集和验证集")
     return pd.DataFrame({
         "text_a": df["question"].fillna("").astype(str),
         "text_b": df["sentence"].fillna("").astype(str),
@@ -71,22 +72,36 @@ def adapt_qnli(ds) -> pd.DataFrame:
     })
 
 
+def qnli_pool(train):
+    """迁移和小样本对照共用完全相同的 5,000 条训练样本。"""
+    chosen, _ = train_test_split(
+        np.arange(len(train)), train_size=CONFIG["qnli_train_sample"],
+        stratify=train.label, random_state=SEED,
+    )
+    return train.iloc[chosen].reset_index(drop=True)
+
+
+def source_split(train):
+    # 留出 20% 的访谈标题，同一访谈的追问不会分散到拟合集和开发集。
+    split = GroupShuffleSplit(n_splits=1, test_size=CONFIG["source_dev_fraction"], random_state=SEED)
+    fit, dev = next(split.split(train, groups=train.group))
+    assert set(train.iloc[fit].group).isdisjoint(train.iloc[dev].group)
+    return fit, dev
+
+
 def joined(df: pd.DataFrame) -> list[str]:
     return (df.text_a + CONFIG["text_separator"] + df.text_b).tolist()
 
 
 def evaluate(y_true, y_pred, labels) -> dict:
     p, r, f, support = precision_recall_fscore_support(
-        y_true, y_pred, labels=labels, zero_division=0
-    )
-    mp, mr, mf, _ = precision_recall_fscore_support(
-        y_true, y_pred, labels=labels, average="macro", zero_division=0
+        y_true, y_pred, labels=labels, average=None, zero_division=0
     )
     return {
         "accuracy": float(accuracy_score(y_true, y_pred)),
-        "macro_precision": float(mp),
-        "macro_recall": float(mr),
-        "macro_f1": float(mf),
+        "macro_precision": float(p.mean()),
+        "macro_recall": float(r.mean()),
+        "macro_f1": float(f.mean()),
         "per_class": {
             label: {"support": int(support[i]), "precision": float(p[i]),
                     "recall": float(r[i]), "f1": float(f[i])}
@@ -132,23 +147,31 @@ def audit(raw_train, raw_test, train, test, qtrain, qval) -> dict:
     return out
 
 
+def classifier(weight):
+    # scikit-learn 1.10 用 alpha 表示正则强度，对应实验设置中的 1/C。
+    return LogisticRegression(alpha=1.0 / CONFIG["lr_c"], class_weight=weight,
+                              max_iter=CONFIG["lr_max_iter"], random_state=SEED)
+
+
 def tfidf_pipeline(ngram_range, class_weight):
+    """每次拟合时只从当前训练子集建立词表并计算 IDF。"""
     return Pipeline([
         ("vectorizer", TfidfVectorizer(ngram_range=ngram_range, max_features=CONFIG["tfidf_max_features"],
                                        min_df=CONFIG["tfidf_min_df"], sublinear_tf=True, lowercase=True)),
-        ("classifier", LogisticRegression(C=1.0, class_weight=class_weight,
-                                          max_iter=CONFIG["lr_max_iter"], random_state=SEED)),
+        ("classifier", classifier(class_weight)),
     ])
 
 
+def pair_features(a, b):
+    """保留问题和回答的顺序，并用绝对差、逐元素乘积表示两段文字的关系。"""
+    return np.concatenate([a, b, np.abs(a - b), a * b], axis=1)
+
+
 def embedding_features(model, frames: list[pd.DataFrame]):
-    all_texts = []
-    seen = set()
-    for df in frames:
-        for text in list(df.text_a) + list(df.text_b):
-            if text not in seen:
-                seen.add(text)
-                all_texts.append(text)
+    # 编码器冻结。同一段文字只编码一次，各数据集仍按各自的原顺序取向量。
+    all_texts = list(dict.fromkeys(
+        text for df in frames for column in (df.text_a, df.text_b) for text in column
+    ))
     log(f"Encoding {len(all_texts)} unique texts with {CONFIG['encoder']}")
     vectors = model.encode(all_texts, batch_size=CONFIG["encoder_batch_size"],
                            show_progress_bar=False, normalize_embeddings=True,
@@ -158,8 +181,7 @@ def embedding_features(model, frames: list[pd.DataFrame]):
     for df in frames:
         a = np.stack([lookup[t] for t in df.text_a]).astype(np.float32)
         b = np.stack([lookup[t] for t in df.text_b]).astype(np.float32)
-        # 保留两段文本的向量，再用绝对差和逐元素乘积描述它们的关系。
-        output.append(np.concatenate([a, b, np.abs(a-b), a*b], axis=1))
+        output.append(pair_features(a, b))
     return output
 
 
@@ -168,14 +190,6 @@ def error_analysis(df, pred):
     out["prediction"] = pred
     out["correct"] = out.label == out.prediction
     out["answer_words"] = out.text_b.map(words)
-    by_president = {}
-    for name, part in out[out.president != ""].groupby("president"):
-        by_president[name] = {"n": len(part), "accuracy": float(part.correct.mean()),
-                              "macro_f1": float(f1_score(part.label, part.prediction,
-                                                          labels=CLASSES, average="macro", zero_division=0))}
-    out["length_bucket"] = pd.qcut(out.answer_words, q=4, duplicates="drop")
-    by_length = {str(bucket): {"n": len(part), "accuracy": float(part.correct.mean())}
-                 for bucket, part in out.groupby("length_bucket", observed=True)}
     errors = out.loc[~out.correct].copy()
     # 优先从不同误判类型中各选一例，避免五个案例集中在同一种错误上。
     chosen = []
@@ -190,42 +204,76 @@ def error_analysis(df, pred):
             break
         if row.source_index not in [r.source_index for r in chosen]:
             chosen.append(row)
-    examples = [{"source_index": int(r.source_index), "question": r.text_a,
-                 "answer": r.text_b, "gold": r.label, "prediction": r.prediction,
-                 "president": r.president, "answer_words": int(r.answer_words)} for r in chosen]
-    return {"by_president": by_president, "by_answer_length_quartile": by_length,
-            "examples": examples, "total_errors": len(errors)}
+    # 公开结果仅保留原始索引和分类信息，访谈原文按数据集链接查阅。
+    examples = [{"source_index": int(r.source_index), "gold": r.label,
+                 "prediction": r.prediction, "answer_words": int(r.answer_words)}
+                for r in chosen]
+    return {"examples": examples, "total_errors": len(errors)}
+
+
+def fit_stats(model):
+    """记录逻辑回归实际使用的维度和迭代次数，便于区分训练上限与实际用量。"""
+    if isinstance(model, Pipeline):
+        model = model.named_steps["classifier"]
+    return {"n_features": int(model.n_features_in_), "n_iter": int(model.n_iter_.max())}
+
+
+def method_examples(test, qval, xtest, xval, tfidf, embedding_clf):
+    """第 3 章的例子仅用于解释最终预测，不参与选择模型。"""
+    def locate(df, index):
+        row, = np.flatnonzero(df.source_index == index)
+        return int(row)
+
+    def probabilities(model, features):
+        return dict(zip(model.classes_, model.predict_proba(features)[0].astype(float).tolist()))
+
+    # 句对向量的最后四分之一为两个单位向量的逐维乘积，求和即余弦相似度。
+    def cosine(features, row):
+        return float(features[row, -features.shape[1] // 4:].sum())
+
+    i = locate(test, 147)
+    vectorizer = tfidf.named_steps["vectorizer"]
+    j = vectorizer.vocabulary_["already have"]
+    text = joined(test.iloc[[i]])
+    return {
+        "qe_test_147": {
+            "tfidf_probabilities": probabilities(tfidf, text),
+            "minilm_probabilities": probabilities(embedding_clf, xtest[[i]]),
+            "cosine": cosine(xtest, i),
+            "already_have_idf": float(vectorizer.idf_[j]),
+            "already_have_weight": float(vectorizer.transform(text)[0, j]),
+        },
+        "qnli_5_before_mapping": probabilities(tfidf, joined(qval.iloc[[locate(qval, 5)]])),
+        "qnli_cosine": {str(k): cosine(xval, locate(qval, k)) for k in (125, 3986)},
+    }
 
 
 def main():
-    started = time.time()
     ROOT.mkdir(exist_ok=True)
     random.seed(SEED)
     np.random.seed(SEED)
     torch.manual_seed(SEED)
-    torch.set_num_threads(8)
+    torch.set_num_threads(CONFIG["torch_threads"])
     log(f"Python {sys.version.split()[0]}, torch {torch.__version__}, sklearn {sklearn.__version__}; seed={SEED}")
 
     qe = read_dataset("QEvasion")
     qnli = read_dataset("QNLI")
     train, test = adapt_qe(qe["train"]), adapt_qe(qe["test"])
-    q_all = adapt_qnli(qnli["train"])
-    selected, _ = train_test_split(np.arange(len(q_all)), train_size=CONFIG["qnli_train_sample"],
-                                   stratify=q_all.label, random_state=SEED)
-    qtrain = q_all.iloc[selected].reset_index(drop=True)
+    qtrain = qnli_pool(adapt_qnli(qnli["train"]))
     qval = adapt_qnli(qnli["validation"])
     audit_data = audit(qe["train"], qe["test"], train, test, qtrain, qval)
     save_json("data_audit.json", audit_data)
     log(f"QEvasion train={len(train)}, test={len(test)}; QNLI sampled train={len(qtrain)}, validation={len(qval)}")
     log(f"QEvasion test/train title overlap={audit_data['qe_title_overlap_train_test']} (None means test metadata absent)")
 
-    # 按访谈标题分组，避免同一场访谈的问答同时用于拟合和调参。
-    group_split = GroupShuffleSplit(n_splits=1, test_size=CONFIG["source_dev_fraction"], random_state=SEED)
-    fit_idx, dev_idx = next(group_split.split(train, groups=train.group))
+    fit_idx, dev_idx = source_split(train)
     fit, dev = train.iloc[fit_idx], train.iloc[dev_idx]
-    assert not (set(fit.group) & set(dev.group))
-    log(f"Source development split by title: fit={len(fit)}, dev={len(dev)}")
-
+    split_info = {
+        "fit": len(fit), "dev": len(dev), "group": CONFIG["source_dev_group"], "seed": SEED,
+        "fit_titles": fit.group.nunique(), "dev_titles": dev.group.nunique(),
+        "fit_labels": dict(Counter(fit.label)), "dev_labels": dict(Counter(dev.label)),
+    }
+    # 两种表示共用这一次划分，只按开发集 Macro-F1 选参，选定后用整个训练集再拟合。
     source_results = {}
     best_tfidf = None
     best_tfidf_score = -1.0
@@ -235,7 +283,10 @@ def main():
             pipe = tfidf_pipeline(ngram, weight)
             pipe.fit(joined(fit), fit.label)
             m = evaluate(dev.label, pipe.predict(joined(dev)), CLASSES)
-            source_results[key] = {"dev": m, "config": {"ngram_range": ngram, "class_weight": weight}}
+            source_results[key] = {
+                "dev": m, "config": {"ngram_range": ngram, "class_weight": weight},
+                "dev_fit": fit_stats(pipe),
+            }
             log(f"{key} dev macro-F1={m['macro_f1']:.4f}")
             if m["macro_f1"] > best_tfidf_score:
                 best_tfidf_score, best_tfidf = m["macro_f1"], (ngram, weight, key)
@@ -254,15 +305,17 @@ def main():
     best_embedding_score = -1.0
     for weight in [None, "balanced"]:
         key = f"minilm_lr_{weight or 'none'}"
-        clf = LogisticRegression(C=1.0, class_weight=weight, max_iter=CONFIG["lr_max_iter"], random_state=SEED)
+        clf = classifier(weight)
         clf.fit(xtrain[fit_idx], fit.label)
         m = evaluate(dev.label, clf.predict(xtrain[dev_idx]), CLASSES)
-        source_results[key] = {"dev": m, "config": {"class_weight": weight, "feature_dim": int(xtrain.shape[1])}}
+        source_results[key] = {
+            "dev": m, "config": {"class_weight": weight, "feature_dim": int(xtrain.shape[1])},
+            "dev_fit": fit_stats(clf),
+        }
         log(f"{key} dev macro-F1={m['macro_f1']:.4f}")
         if m["macro_f1"] > best_embedding_score:
             best_embedding_score, best_embedding = m["macro_f1"], (weight, key)
-    embedding_clf = LogisticRegression(C=1.0, class_weight=best_embedding[0],
-                                       max_iter=CONFIG["lr_max_iter"], random_state=SEED)
+    embedding_clf = classifier(best_embedding[0])
     embedding_clf.fit(xtrain, train.label)
     emb_pred = embedding_clf.predict(xtest)
     source_results[best_embedding[1]]["test"] = evaluate(test.label, emb_pred, CLASSES)
@@ -284,7 +337,7 @@ def main():
 
     transfer_results = {}
     q_gold = qval.label.to_numpy()
-    # 直接映射只作对照。回答清晰并不意味着证据句包含答案。
+    # 先在三个源类别中选出预测标签，再映射成两类。提前相加概率会改变决策。
     to_qnli = CONFIG["direct_transfer_mapping"]
     direct_tfidf = np.array([to_qnli[p] for p in tfidf.predict(joined(qval))])
     direct_emb = np.array([to_qnli[p] for p in embedding_clf.predict(xqval)])
@@ -292,13 +345,12 @@ def main():
     transfer_results["minilm_direct"] = evaluate(q_gold, direct_emb, QNLI_CLASSES)
     log(f"Direct QNLI macro-F1 TF-IDF={transfer_results['tfidf_direct']['macro_f1']:.4f}, encoder={transfer_results['minilm_direct']['macro_f1']:.4f}")
 
-    # 沿用源任务选出的超参数，改用 QNLI 标注训练分类器，在同一验证集上比较。
+    # TF-IDF 重建目标词表和分类器。MiniLM 沿用冻结编码器，只重训二分类器。
     q_tfidf = tfidf_pipeline(best_tfidf[0], best_tfidf[1])
     q_tfidf.fit(joined(qtrain), qtrain.label)
     q_tf_pred = q_tfidf.predict(joined(qval))
     transfer_results["tfidf_adapted"] = evaluate(q_gold, q_tf_pred, QNLI_CLASSES)
-    q_embedding = LogisticRegression(C=1.0, class_weight=best_embedding[0],
-                                     max_iter=CONFIG["lr_max_iter"], random_state=SEED)
+    q_embedding = classifier(best_embedding[0])
     q_embedding.fit(xqtrain, qtrain.label)
     q_emb_pred = q_embedding.predict(xqval)
     transfer_results["minilm_adapted"] = evaluate(q_gold, q_emb_pred, QNLI_CLASSES)
@@ -311,13 +363,16 @@ def main():
     qpred["minilm_adapted_prediction"] = q_emb_pred
     qpred.to_csv(ROOT / "predictions_qnli_validation.csv", index=False, encoding="utf-8-sig")
 
-    elapsed = time.time() - started
     metrics = {
-        "source_dev_split": {"fit": len(fit), "dev": len(dev), "group": "title", "seed": SEED},
+        "source_dev_split": split_info,
         "source": source_results,
         "selected_by_dev": selected_key,
         "transfer": transfer_results,
-        "elapsed_seconds": elapsed,
+        "training": {
+            "tfidf_source": fit_stats(tfidf), "minilm_source": fit_stats(embedding_clf),
+            "tfidf_adapted": fit_stats(q_tfidf), "minilm_adapted": fit_stats(q_embedding),
+        },
+        "examples": method_examples(test, qval, xtest, xqval, tfidf, embedding_clf),
     }
     save_json("metrics.json", metrics)
     rows = []
@@ -329,7 +384,7 @@ def main():
         rows.append({"dataset": "QNLI validation", "model": name,
                      **{k: v for k, v in result.items() if isinstance(v, float)}})
     pd.DataFrame(rows).to_csv(ROOT / "metrics.csv", index=False, encoding="utf-8-sig")
-    log(f"Completed in {elapsed:.1f}s. Source classifier selected by dev: {selected_key}")
+    log(f"Source classifier selected by dev: {selected_key}")
 
 
 if __name__ == "__main__":

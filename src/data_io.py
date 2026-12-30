@@ -1,4 +1,4 @@
-"""按配置读取两个数据集。优先使用随作业提供的原始文件。"""
+"""按固定版本读取两个数据集，下载后和本地读取时都校验文件。"""
 import hashlib
 import json
 from pathlib import Path
@@ -19,7 +19,9 @@ def data_file(name, split):
     relative = f"{name}/{split}.parquet"
     expected = CONFIG["data_sha256"][relative]
     code, folder = {"QEvasion": ("qe", "data"), "QNLI": ("qnli", "qnli")}[name]
-    path = PROJECT.parent / "原始数据" / relative
+    path = PROJECT / "data" / relative
+    if not path.exists():
+        path = PROJECT.parent / "原始数据" / relative
     if not path.exists():
         path = Path(hf_hub_download(
             repo_type="dataset",

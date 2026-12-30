@@ -26,5 +26,12 @@
     "QEvasion/test.parquet": "d1de67bd7b7ea68b7f49fcd1f468fd434bc2de3d84146c9217d36713c0546298",
     "QNLI/train.parquet": "ebc7cb70a5bbde0b0336c3d51f31bb4df4673e908e8874b090b52169b1365c6c",
     "QNLI/validation.parquet": "e69311b81dc65589286091d9905a27617a90436dd215c7a59832fa8f4f336169"
-  }
+  },
+  "lr_c": 1.0,
+  "subset_seeds": [
+    42,
+    43,
+    44
+  ],
+  "torch_threads": 8
 }

@@ -1,143 +1,94 @@
-"""QNLI 标注量实验。100% 对应固定的 5,000 条适配样本。"""
-
-from __future__ import annotations
+"""在 QNLI 官方训练集和固定适配池上分别测量标注量的影响。"""
 
 import json
-import platform
-from collections import Counter
 
-import datasets
 import numpy as np
 import pandas as pd
-import sklearn
-from data_io import CONFIG, OUTPUT, read_dataset
-from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, precision_recall_fscore_support
 from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
 
+from data_io import CONFIG, OUTPUT, read_dataset
+from run_experiment import (
+    QNLI_CLASSES, adapt_qnli, evaluate, fit_stats, joined, qnli_pool, tfidf_pipeline,
+)
 
 OUT = OUTPUT / "extension_results"
-SEED = CONFIG["seed"]
-QNLI_REVISION = CONFIG["qnli_revision"]
-CLASSES = ["entailment", "not_entailment"]
-POOL_SIZE = CONFIG["qnli_train_sample"]
-FRACTIONS = [0.1, 0.3, 1.0]
-SUBSET_SEEDS = [42, 43, 44]
 
 
-def adapt(split):
-    df = split.to_pandas()
-    return pd.DataFrame({
-        "source_index": df["idx"].astype(int),
-        "text_a": df["question"].fillna("").astype(str),
-        "text_b": df["sentence"].fillna("").astype(str),
-        "label": np.array(CLASSES, dtype=object)[df["label"].to_numpy(dtype=int)],
-    })
+def subsets(pool):
+    """小比例分别抽三次。100% 只有一份数据，只拟合一次。"""
+    for pct in (10, 30, 100):
+        seeds = CONFIG["subset_seeds"] if pct < 100 else [CONFIG["seed"]]
+        for seed in seeds:
+            if pct == 100:
+                part = pool
+            else:
+                chosen, _ = train_test_split(
+                    np.arange(len(pool)), train_size=pct / 100,
+                    stratify=pool.label, random_state=seed,
+                )
+                part = pool.iloc[chosen]
+            yield pct, seed, part
 
 
-def score(gold, pred):
-    p, r, f, n = precision_recall_fscore_support(
-        gold, pred, labels=CLASSES, average=None, zero_division=0
+def summarize(rows):
+    runs = pd.DataFrame(rows)
+    # 两组的分母不同，均值、样本标准差和每千条收益都在各自组内计算。
+    summary = runs.groupby(["scope", "pct", "n_train"]).agg(
+        runs=("seed", "size"),
+        accuracy_mean=("accuracy", "mean"), accuracy_std=("accuracy", "std"),
+        macro_f1_mean=("macro_f1", "mean"), macro_f1_std=("macro_f1", "std"),
+        f1_entailment=("entailment_f1", "mean"),
+        f1_not_entailment=("not_entailment_f1", "mean"),
+    ).reset_index()
+    groups = summary.groupby("scope")
+    summary["gain_per_1000"] = (
+        1000 * groups["macro_f1_mean"].diff() / groups["n_train"].diff()
     )
-    return {
-        "accuracy": float(accuracy_score(gold, pred)),
-        "macro_f1": float(np.mean(f)),
-        "per_class": {
-            name: {"precision": float(p[i]), "recall": float(r[i]),
-                   "f1": float(f[i]), "support": int(n[i])}
-            for i, name in enumerate(CLASSES)
-        },
-    }
+    runs.to_csv(OUT / "data_efficiency_runs.csv", index=False)
+    summary.to_csv(OUT / "data_efficiency_summary.csv", index=False)
+    print(summary[["scope", "pct", "n_train", "macro_f1_mean", "macro_f1_std"]].to_string(index=False))
 
 
 def main():
     OUT.mkdir(parents=True, exist_ok=True)
-    qnli = read_dataset("QNLI")
-    full = adapt(qnli["train"])
-    valid = adapt(qnli["validation"])
-    # 用与主实验相同的种子和类别比例抽取 5,000 条样本，三组实验共用这个样本池。
-    pool_idx, _ = train_test_split(
-        np.arange(len(full)), train_size=POOL_SIZE,
-        stratify=full.label, random_state=SEED,
-    )
-    pool = full.iloc[pool_idx].reset_index(drop=True)
-    assert len(pool) == POOL_SIZE and len(valid) == 5463
+    data = read_dataset("QNLI")
+    full, valid = adapt_qnli(data["train"]), adapt_qnli(data["validation"])
+    assert len(full) == 104743 and len(valid) == 5463
+    texts = joined(valid)
+    # 用数据集原始编码保存 14 列预测。0 为含答案，1 为不含答案。
+    codes = {label: i for i, label in enumerate(QNLI_CLASSES)}
+    predictions = pd.DataFrame({"source_index": valid.source_index, "gold": valid.label.map(codes)})
+    rows, indices = [], {}
+    for scope, pool in [("full", full), ("pool", qnli_pool(full))]:
+        for pct, seed, part in subsets(pool):
+            tag = f"{scope}_pct{pct}_seed{seed}"
+            indices[tag] = part.source_index.astype(int).tolist()
+            assert len(set(indices[tag])) == len(part) == len(pool) * pct // 100
 
-    def joined(df):
-        return (df.text_a + " [SEP] " + df.text_b).tolist()
-
-    rows, detail = [], []
-    predictions = valid[["source_index", "label"]].rename(columns={"label": "gold"}).copy()
-    for fraction in FRACTIONS:
-        # 10% 和 30% 各抽三次以估计波动。100% 用完整样本池一次，标准差留空。
-        for subset_seed in (SUBSET_SEEDS if fraction < 1 else [SEED]):
-            if fraction == 1:
-                part = pool
-            else:
-                selected, _ = train_test_split(
-                    np.arange(len(pool)), train_size=fraction,
-                    stratify=pool.label, random_state=subset_seed,
-                )
-                part = pool.iloc[selected]
-            # 每次只用当前子集建立词表，避免小样本实验提前看到其余训练文本。
-            model = Pipeline([
-                ("tfidf", TfidfVectorizer(
-                    ngram_range=(1, 2), max_features=35000,
-                    min_df=2, sublinear_tf=True, lowercase=True,
-                )),
-                ("lr", LogisticRegression(
-                    C=1.0, class_weight="balanced", max_iter=1500,
-                    random_state=SEED,
-                )),
-            ])
+            # 每次重建词表，验证集不参与 IDF 估计。只有抽样种子变化，分类器种子固定。
+            model = tfidf_pipeline((1, 2), "balanced")
             model.fit(joined(part), part.label)
-            pred = model.predict(joined(valid))
-            metrics = score(valid.label, pred)
-            row = {"fraction": fraction, "n_train": len(part),
-                   "subset_seed": subset_seed,
-                   "accuracy": metrics["accuracy"],
-                   "macro_f1": metrics["macro_f1"],
-                   "f1_entailment": metrics["per_class"]["entailment"]["f1"],
-                   "f1_not_entailment": metrics["per_class"]["not_entailment"]["f1"]}
+            pred = model.predict(texts)
+            predictions[tag] = [codes[label] for label in pred]
+            scores = evaluate(valid.label, pred, QNLI_CLASSES)
+            row = {
+                "scope": scope, "pct": pct, "seed": seed, "n_train": len(part),
+                "n_entailment": int((part.label == "entailment").sum()),
+                **fit_stats(model), "accuracy": scores["accuracy"], "macro_f1": scores["macro_f1"],
+            }
+            for label, metrics in scores["per_class"].items():
+                for name, value in metrics.items():
+                    row[f"{label}_{name}"] = value
             rows.append(row)
-            detail.append({**row, "train_label_counts": dict(Counter(part.label)),
-                           "metrics": metrics,
-                           "train_source_indices": part.source_index.astype(int).tolist()})
-            print(f"fraction={fraction:.0%}, seed={subset_seed}, "
-                  f"n={len(part)}, macro-F1={metrics['macro_f1']:.4f}", flush=True)
-            predictions[f"pct{int(fraction * 100)}_seed{subset_seed}"] = pred
+            print(f"{tag}  n={len(part):>6}  Macro-F1={scores['macro_f1']:.6f}", flush=True)
 
-    predictions.to_csv(OUT / "predictions.csv", index=False, encoding="utf-8-sig")
-    frame = pd.DataFrame(rows)
-    frame.to_csv(OUT / "data_efficiency_runs.csv", index=False,
-                 encoding="utf-8-sig")
-    summary = frame.groupby(["fraction", "n_train"]).agg(
-        runs=("macro_f1", "size"),
-        accuracy_mean=("accuracy", "mean"),
-        accuracy_std=("accuracy", "std"),
-        macro_f1_mean=("macro_f1", "mean"),
-        macro_f1_std=("macro_f1", "std"),
-        f1_entailment_mean=("f1_entailment", "mean"),
-        f1_not_entailment_mean=("f1_not_entailment", "mean"),
-    ).reset_index()
-    summary.to_csv(OUT / "data_efficiency_summary.csv", index=False,
-                   encoding="utf-8-sig")
-    (OUT / "data_efficiency_detail.json").write_text(
-        json.dumps(detail, ensure_ascii=False, indent=2), encoding="utf-8")
-    (OUT / "extension_manifest.json").write_text(json.dumps({
-        "dataset": "nyu-mll/glue", "config": "qnli",
-        "revision": QNLI_REVISION, "pool_size": POOL_SIZE,
-        "pool_seed": SEED, "subset_seeds": SUBSET_SEEDS,
-        "validation_size": len(valid),
-        "validation_label_counts": dict(Counter(valid.label)),
-        "pool_label_counts": dict(Counter(pool.label)),
-        "python": platform.python_version(),
-        "datasets": datasets.__version__, "sklearn": sklearn.__version__,
-        "pandas": pd.__version__, "numpy": np.__version__,
-    }, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(summary.to_string(index=False), flush=True)
+    # 核查同一抽样种子下的样本包含关系。训练索引只保存在本地。
+    for scope in ("full", "pool"):
+        for seed in CONFIG["subset_seeds"]:
+            assert set(indices[f"{scope}_pct10_seed{seed}"]) < set(indices[f"{scope}_pct30_seed{seed}"])
+    (OUT / "train_indices.json").write_text(json.dumps(indices), encoding="utf-8")
+    predictions.to_csv(OUT / "predictions.csv", index=False)
+    summarize(rows)
 
 
 if __name__ == "__main__":

@@ -1,46 +1,58 @@
 # 对话问答回避检测与跨场景迁移的边界及标注数据效率研究
 
-在 QEvasion 上比较多数类、TF-IDF 和冻结 MiniLM 的回答清晰度分类效果。在 QNLI 上比较直接映射与使用目标标签训练分类器的效果，并考察不同标注量下的变化。
+在 QEvasion 上，模型判断受访者是否清楚回答了问题。在 QNLI 上，模型判断证据句是否包含答案。两项任务都输入一对文本，但需要区分的类别不同。
 
-## 查看结果
+## 主要结果
 
-| 实验 | Macro-F1 | 结果文件 |
-| --- | --- | --- |
-| QEvasion 三分类 | 多数类 0.2672，TF-IDF 0.4573，MiniLM 0.4325 | [主表](results/metrics.csv) · [分类别指标](results/metrics.json) |
-| MiniLM 全文分段 | 0.4054 | [分段实验](results/chunked/metrics.json) |
-| QNLI 直接映射 → 目标训练 | TF-IDF 0.4689 → 0.5666，MiniLM 0.5995 → 0.7195 | [逐条预测](results/predictions_qnli_validation.csv) |
-| QNLI 标注量 500、1,500、5,000 条 | 0.5183、0.5410、0.5666 | [汇总](results/extension_results/data_efficiency_summary.csv) · [七次实验](results/extension_results/data_efficiency_runs.csv) |
+| 任务与训练条件 | TF-IDF ＋ 逻辑回归 | 冻结 MiniLM ＋ 逻辑回归 | 逐条预测 |
+| --- | ---: | ---: | --- |
+| QEvasion 三分类 | 0.4573 | 0.4325 | [308 条测试问答](results/predictions_qe_test.csv) |
+| QNLI 直接映射 | 0.4689 | 0.5995 | [5,463 条验证样本](results/predictions_qnli_validation.csv) |
+| QNLI 用 5,000 条目标标注重训 | 0.5666 | 0.7195 | [同一验证集](results/predictions_qnli_validation.csv) |
 
-[五个误判案例](results/error_analysis.json) 可按 `source_index` 对照 [QEvasion 预测](results/predictions_qe_test.csv)。[分组与区间分析](results/secondary_analysis.json) 包含访谈 URL 重叠、回答长度分组和 2,000 次配对自助抽样的结果。
+表中为 Macro-F1。QEvasion 多数类基线为 0.2672，MiniLM [全文分段对照](results/chunked/metrics.json)为 0.4054。QNLI 直接映射先取源任务最可能的类别，再把明确回应映射为含答案，其余两类映射为不含答案。重训时 TF-IDF 重新建词表并训练分类器，MiniLM 只重新训练分类器。
 
-QNLI 的 100% 指从 104,743 条训练数据中按类别分层抽取的 5,000 条适配样本。10% 和 30% 各抽样三次，种子为 42、43、44。100% 仅用完整适配池训练一次，标准差留空。所有条件均在同一组 5,463 条验证样本上评价。
+[指标总表](results/metrics.csv) · [类别级指标、实际训练参数和样本算例](results/metrics.json) · [五个误判索引](results/error_analysis.json) · [访谈来源与配对置信区间](results/secondary_analysis.json)
+
+## QNLI 数据效率
+
+固定 TF-IDF 和分类器设置，在两种训练范围内分别调整标注量。每格给出训练条数与平均 Macro-F1。
+
+| 训练范围 | 10% | 30% | 100% |
+| --- | ---: | ---: | ---: |
+| 官方训练集 `full` | 10,474 条 / 0.5720 | 31,422 条 / 0.5874 | 104,743 条 / 0.6061 |
+| 固定适配池 `pool` | 500 条 / 0.5183 | 1,500 条 / 0.5410 | 5,000 条 / 0.5666 |
+
+10% 和 30% 各用种子 42、43、44 分层抽样三次。100% 训练一次，标准差留空。两组共用同一验证集，只有 `pool` 的 100% 与上表的 TF-IDF 目标重训共用训练样本。
+
+[六组汇总与每千条增益](results/extension_results/data_efficiency_summary.csv) · [14 次训练明细](results/extension_results/data_efficiency_runs.csv) · [逐条预测](results/extension_results/predictions.csv)（0 表示含答案，1 表示不含答案）
 
 ## 运行
 
-在本目录打开终端。用 Python 3.12 执行下方命令即可离线核对逐条预测、分类指标、五个误判案例和七次标注量实验。此命令只用标准库。
+在项目根目录用 Python 3.12 执行。以下命令仅用标准库，直接核对仓库里的逐条预测、汇总分数和五个误判案例。
 
 ```bash
 python run.py
 ```
 
-完整训练使用 Python 3.12 和 CPU。建议在独立环境中安装依赖。新结果写入 `output/`，保留随项目提供的 `results/`。
+如需从原始数据训练全部模型，请在独立环境执行以下命令。新结果和各次抽样索引写入 `output/`，保留仓库中的 `results/`。训练入口固定使用 8 个计算线程。更换计算环境时，浮点运算差异可能影响少数临界样本的分类。
 
 ```bash
 python -m pip install -r requirements.txt
 python run.py --train
 ```
 
-## 数据与方法
+## 数据与代码
 
-下表链接指向实验使用的原始 Parquet 文件。训练脚本会自动下载本地缺少的数据并校验文件内容。
+训练时自动下载缺少的文件，按 [配置](src/config.json) 校验内容。首次加载 [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) 也需联网或已有缓存。
 
 | 数据集 | 训练集 | 评价集 |
 | --- | --- | --- |
 | QEvasion | [下载训练集（3,448 条）](https://huggingface.co/datasets/ailsntua/QEvasion/resolve/3afc18f0b582b3cfdb927822cff57ddc6e871f9c/data/train-00000-of-00001.parquet?download=true) | [下载测试集（308 条）](https://huggingface.co/datasets/ailsntua/QEvasion/resolve/3afc18f0b582b3cfdb927822cff57ddc6e871f9c/data/test-00000-of-00001.parquet?download=true) |
 | QNLI | [下载训练集（104,743 条）](https://huggingface.co/datasets/nyu-mll/glue/resolve/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/qnli/train-00000-of-00001.parquet?download=true) | [下载验证集（5,463 条）](https://huggingface.co/datasets/nyu-mll/glue/resolve/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/qnli/validation-00000-of-00001.parquet?download=true) |
 
-- [QEvasion](https://huggingface.co/datasets/ailsntua/QEvasion/tree/3afc18f0b582b3cfdb927822cff57ddc6e871f9c/data) 输入为问题和访谈回答，预测三类回答清晰度。来源为 [Thomas 等，EMNLP Findings 2024](https://aclanthology.org/2024.findings-emnlp.300/)，数据卡标注 [CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)。
-- [QNLI](https://huggingface.co/datasets/nyu-mll/glue/tree/bcdcba79d07bc864c1c254ccfcedcce55bcc9a8c/qnli) 使用 GLUE 的训练集和验证集。输入为问题和候选证据句，预测证据是否蕴含答案。数据来自 [GLUE](https://huggingface.co/datasets/nyu-mll/glue) 中基于 [SQuAD](https://aclanthology.org/D16-1264/) 构建的任务。
-- 手动下载时，在项目文件夹的上一级新建 `原始数据` 文件夹，将四个文件分别存为 `QEvasion/train.parquet`、`QEvasion/test.parquet`、`QNLI/train.parquet`、`QNLI/validation.parquet`。首次加载 [MiniLM](https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2) 需要本地缓存或联网。数据版本、文件校验值和模型参数见 [config.json](src/config.json)。
+手动下载时，在项目的 `data/` 下分别建立 `QEvasion/` 和 `QNLI/`。两份训练集各自命名为 `train.parquet`，测试集和验证集分别命名为 `test.parquet`、`validation.parquet`。数据来源见 [QEvasion 论文](https://aclanthology.org/2024.findings-emnlp.300/)、[QEvasion 数据卡](https://huggingface.co/datasets/ailsntua/QEvasion)（[CC BY-NC-ND 4.0](https://creativecommons.org/licenses/by-nc-nd/4.0/)） 和 [GLUE 数据卡](https://huggingface.co/datasets/nyu-mll/glue)。
 
-[主实验](src/run_experiment.py) 负责分组划分和迁移比较，[全文分段](src/run_chunked_experiment.py) 检验长回答截断的影响，[标注量实验](src/run_data_efficiency.py) 记录各次抽样索引，[统计分析](src/analyze_saved_results.py) 计算分组结果和置信区间。
+- [主实验](src/run_experiment.py) 处理字段适配、按访谈分组、开发集选型和跨任务比较。
+- [标注量实验](src/run_data_efficiency.py) 统一处理两组数据。补充材料中的 `run_full_qnli.py` 对应 `full` 组，两组均由[同一核对脚本](src/check_extension.py)检查。
+- [长回答对照](src/run_chunked_experiment.py) 检查切分后是否覆盖全部子词。[统计分析](src/analyze_saved_results.py) 比较同源访谈和不同回答长度下的表现，并计算配对区间。

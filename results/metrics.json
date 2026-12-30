@@ -3,7 +3,19 @@
     "fit": 3182,
     "dev": 266,
     "group": "title",
-    "seed": 42
+    "seed": 42,
+    "fit_titles": 140,
+    "dev_titles": 35,
+    "fit_labels": {
+      "Clear Reply": 966,
+      "Ambivalent": 1879,
+      "Clear Non-Reply": 337
+    },
+    "dev_labels": {
+      "Clear Reply": 86,
+      "Ambivalent": 161,
+      "Clear Non-Reply": 19
+    }
   },
   "source": {
     "tfidf_1gram_none": {
@@ -56,6 +68,10 @@
           1
         ],
         "class_weight": null
+      },
+      "dev_fit": {
+        "n_features": 11138,
+        "n_iter": 48
       }
     },
     "tfidf_1gram_balanced": {
@@ -108,6 +124,10 @@
           1
         ],
         "class_weight": "balanced"
+      },
+      "dev_fit": {
+        "n_features": 11138,
+        "n_iter": 27
       }
     },
     "tfidf_2gram_none": {
@@ -160,6 +180,10 @@
           2
         ],
         "class_weight": null
+      },
+      "dev_fit": {
+        "n_features": 35000,
+        "n_iter": 40
       }
     },
     "tfidf_2gram_balanced": {
@@ -212,6 +236,10 @@
           2
         ],
         "class_weight": "balanced"
+      },
+      "dev_fit": {
+        "n_features": 35000,
+        "n_iter": 39
       },
       "test": {
         "accuracy": 0.5227272727272727,
@@ -304,6 +332,10 @@
       "config": {
         "class_weight": null,
         "feature_dim": 1536
+      },
+      "dev_fit": {
+        "n_features": 1536,
+        "n_iter": 65
       }
     },
     "minilm_lr_balanced": {
@@ -353,6 +385,10 @@
       "config": {
         "class_weight": "balanced",
         "feature_dim": 1536
+      },
+      "dev_fit": {
+        "n_features": 1536,
+        "n_iter": 62
       },
       "test": {
         "accuracy": 0.525974025974026,
@@ -570,5 +606,48 @@
       ]
     }
   },
-  "elapsed_seconds": 109.95120692253113
+  "training": {
+    "tfidf_source": {
+      "n_features": 35000,
+      "n_iter": 31
+    },
+    "minilm_source": {
+      "n_features": 1536,
+      "n_iter": 69
+    },
+    "tfidf_adapted": {
+      "n_features": 28181,
+      "n_iter": 17
+    },
+    "minilm_adapted": {
+      "n_features": 1536,
+      "n_iter": 16
+    }
+  },
+  "examples": {
+    "qe_test_147": {
+      "tfidf_probabilities": {
+        "Ambivalent": 0.18104742096372992,
+        "Clear Non-Reply": 0.46514439295465837,
+        "Clear Reply": 0.35380818608161163
+      },
+      "minilm_probabilities": {
+        "Ambivalent": 0.1544056087732315,
+        "Clear Non-Reply": 0.35457274317741394,
+        "Clear Reply": 0.49102166295051575
+      },
+      "cosine": 0.18307840824127197,
+      "already_have_idf": 5.5623206744807305,
+      "already_have_weight": 0.5395058658291771
+    },
+    "qnli_5_before_mapping": {
+      "Ambivalent": 0.24337846532502494,
+      "Clear Non-Reply": 0.3140523922228807,
+      "Clear Reply": 0.44256914245209433
+    },
+    "qnli_cosine": {
+      "125": 0.22695842385292053,
+      "3986": 0.4814589023590088
+    }
+  }
 }
